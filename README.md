@@ -1,6 +1,6 @@
 # Chessnothic
 
-Chessnothic is a local-first chess workspace with computer opponents, pass-and-play, and position analysis. The board, rules, clocks, and engine run in the browser. Completed matches can be archived as PGN files in Cloudflare R2.
+Chessnothic is a local-first chess workspace with 10 computer opponents, pass-and-play, position analysis, post-game review, tactics puzzles, and a local game history library. The board, rules, clocks, audio synthesis, and chess engine all run in the browser. Completed matches can also be archived as PGN files in Cloudflare R2.
 
 ## Run locally
 
@@ -11,55 +11,61 @@ bun install
 bun run dev
 ```
 
-Open http://localhost:3000. The default board is ready for a move as White against Atlas. Use the Game tab to change the opponent, time control, or side and start another game. Set `CHESSNOTHIC_TITLE` in `.env.local` to change the app title. Next.js fetches Inter at build time and serves it with the app.
+Open http://localhost:3000. The default board is ready for a move as White against Atlas (rated 600). Use the **Game** tab to switch modes, opponents, time controls, or sides. Set `CHESSNOTHIC_TITLE` in `.env.local` to customize the app title.
 
 ```sh
+bun test
 bunx tsc --noEmit
 bun run lint
-bun test
 bun run build
 bun run start
 ```
 
-## Appearance
+## Features
 
-The interface uses a near-black palette with soft violet accents. Graphite is the default board palette. Select Graphite, Moss, Walnut, or Slate in **Settings → Board theme**. Board and piece choices are saved in the browser.
+- **Board & visuals:** Near-black interface with soft violet accents, a beveled responsive board, smooth spring-tuned move/capture/flip animations (respecting `prefers-reduced-motion` and animation speed settings), and 4 redrawn SVG piece sets (**Classic**, **Flat**, **Neo**, **Obsidian**).
+- **6 board themes:** **Obsidian** (`graphite`, default), **Emerald**, **Walnut** (subtle wood grain), **Slate**, **Moss**, and **Midnight** — each tuned for at least 4.5:1 coordinate contrast.
+- **10 bots (250–2400):** `Pip`, `Atlas`, `Juno`, `Ember`, `Milo`, `Vesper`, `Sable`, `Orion`, `Thorne`, and `Nyx` with distinct styles, blunder/variety tuning, and opening theory depth. Ratings are relative targets within the app.
+- **Persistent engine & MultiPV:** Single shared Web Worker using a custom fast board representation, transposition table, killer/history ordering, tapered evaluation, opening book, and streaming progressive depth updates (3 candidate lines in analysis/post-game review, 1 line live).
+- **Game review:** Accuracy rings, interactive advantage graph, move classification badges (brilliant, great, book, best, excellent, good, inaccuracy, mistake, miss, blunder), key-moment stepper, commentary, and **Retry this move**. Completed games, reopened History games with PGN results, and Analysis games opened on the **Review** tab use the fast worker review.
+- **Tactics puzzles & Puzzle Rush:** 87 CC0 Lichess puzzles (626–2213) validated with `chess.js`, theme filters, daily puzzle, hints, animated solution replay, Elo-style puzzle rating, streaks, and 3-/5-minute Puzzle Rush.
+- **Local game history:** Keeps the latest 200 completed games in browser storage with bot win/draw/loss stats, streaks, search/filters, PGN copy/download, delete, and one-click reopen into Review.
+- **Opening data:** 191 legal ECO opening entries with transposition matching (`src/data/openings.ts`, `src/utils/openings.ts`).
+- **Procedural audio & preferences:** 4 sound packs (**Wood**, **Glass**, **Classic**, plus mute) with 13 synthesized cues, animation speed (**Off**, **Fast**, **Normal**, **Slow**), **Show legal moves**, **Auto-promote to queen** (hold Shift to pick manually), **Allow premoves**, **Confirm resignation**, coordinates, and eval bar toggles.
 
-## Board controls
+## Board & game controls
 
-- Click a piece and then its destination, or drag it with a mouse or finger.
-- Right-click to toggle a square highlight. Right-drag to draw an arrow. Shift selects green, Alt blue, and Ctrl amber. A left-click clears annotations.
-- Left and Right step through moves. Home and End, or Up and Down, jump to the start or latest move. F flips the board.
-- During the bot's turn, select one move to queue it. The game checks its legality after the bot moves.
-- The Share tab copies the current FEN, copies or downloads the complete PGN, and loads a FEN or PGN into Analysis. A link can also include a URL-encoded `?fen=...` parameter.
+- Click a piece and destination, or drag with a mouse or finger.
+- Right-click to highlight a square; right-drag to draw an arrow. Hold Shift for green, Alt for blue, or Ctrl for amber. Left-click clears marks.
+- Left / Right step through moves; Home / End (or Up / Down) jump to the start or end; `F` flips the board.
+- During a bot's turn, queue **chained premoves** (when **Allow premoves** is on); legality is checked sequentially after each reply.
+- In Analysis mode, playing from an earlier move preserves the mainline as a variation branch chip rather than overwriting history.
+- Takeback, Offer/Accept/Decline Draw, Claim Draw, and optional two-step Confirm Resign live in the **Moves** tab, alongside a polite `aria-live` spoken move announcer.
+- **Threefold repetition** and the **50-move rule** are claimable draws; **fivefold repetition** and the **75-move rule** end the game automatically. Bots claim draws as soon as eligible.
+- FEN loading rejects positions where the side to move could capture the king and strips unsupported castling rights.
+- The **Share** tab copies FEN/PGN, downloads PGN, and loads FEN/PGN into Analysis. Links also support URL-encoded `?fen=...`.
 
-## Cloudflare R2
+## Cloudflare R2 archive
 
-1. Create a private R2 bucket and a bucket-scoped API token with **Object Read & Write** permissions. Copy the S3 access key ID and secret access key from the token setup page. [Cloudflare R2 authentication](https://developers.cloudflare.com/r2/api/tokens/)
-2. Copy `.env.example` to `.env.local`. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET`. Restart the Bun server after changing configuration.
-3. Finish a bot or pass-and-play match with at least one move. The result card shows archive status. Check for the matching PGN under `games/<uuid>.pgn` in R2.
+1. Create a private R2 bucket and a bucket-scoped API token with **Object Read & Write** permissions. Copy the S3 access key ID and secret access key. [Cloudflare R2 authentication](https://developers.cloudflare.com/r2/api/tokens/)
+2. Copy `.env.example` to `.env.local` and set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET`. Restart the server.
+3. Finish a bot or pass-and-play match with at least one move. The result card shows archive status, and PGNs are uploaded to `games/<uuid>.pgn`.
 
-The browser posts a completed PGN to `POST /api/games`. The server validates it with chess.js and uploads it using Bun's S3 client. Retries reuse the original object key. If an upload fails or R2 is unconfigured, the pending record stays in browser storage and retries on reload or reconnection, or with **Retry** on the result card. The archive accepts completed played matches. Analysis positions can be exported from the Share tab. [Bun S3 client documentation](https://bun.com/docs/runtime/s3)
+The browser posts completed PGNs to `POST /api/games`. The server validates payloads and uploads via Bun's S3 client. Retries reuse the original object key with increasing delays, and localStorage quota checks never delete a game waiting to upload.
 
-## Architecture and maintenance
+## Architecture
 
 | Location | Responsibility |
 | --- | --- |
-| `src/app` | Server-rendered layout, metadata, theme, FEN link handling, and the server-only R2 route |
-| `src/components/board` | Pointer and keyboard input, move feedback, promotion, animation, and annotation overlay |
-| `src/components/pieces` | Original SVG piece shapes and theme variants |
-| `src/components/sidebar` | Setup, move history, sharing, and preferences |
-| `src/components/player` | Player identity, captured material, and clocks |
-| `src/store` | Zustand game lifecycle, clocks, annotations, preferences, engine results, and archive delivery |
-| `src/engine` | Versioned-by-session Web Worker requests, bot profiles, evaluation, search, and review |
-| `src/utils` | Chess rules and notation helpers, clock math, themes, audio, and PGN archive formatting |
-
-chess.js validates each move and reconstructs review positions from the starting FEN and played moves. The live clock uses timestamps so browser timer throttling does not add time. Timed games start the clock with the first move. The history cursor can move independently of the live position. Analysis can branch from a historical position.
-
-The worker uses iterative deepening, alpha-beta pruning, quiescence, capture ordering, and piece-square scoring. Bot ratings indicate relative difficulty within the app. Evaluation and postgame accuracy are estimates from the built-in engine. Opening detection uses the longest matching entry in the curated ECO table in `src/utils/chess.ts`.
-
-When adding a feature, update its architecture entry or user-facing instructions here and run the checks above. For board changes, verify click and drag input, right-click annotations, promotion cancellation, and board flip at desktop and mobile widths. For archive changes, verify a completed game, a failed upload, and a successful retry with the same object key.
-
-### Verification status
-
-Offline checks covered strict TypeScript, ESLint, clock and chess rules, engine move generation, notation, and the R2 route with a mocked S3 client. The registry was unreachable in the build workspace, so those checks used cached dependencies and the chess.js 1.4.0 source with a temporary PGN parser for the tested inputs. A clean install, production build, browser interaction check, and live R2 upload still need verification in an environment with registry and font access, a local HTTP listener, and configured R2 credentials.
+| `src/app` | App Router layout, metadata, tokenized theme CSS, FEN links, and server-only R2 route |
+| `src/components/board` | Pointer/keyboard input, chained premoves, promotion picker, animations, eval bar, and annotations |
+| `src/components/pieces` | Tournament-proportioned SVG piece sets (`classic`, `flat`, `neo`, `obsidian`) |
+| `src/components/player` | Player identity, bot piece badges, captured material, and timestamped clocks with urgency bars |
+| `src/components/sidebar` | Setup, move list (variations, takeback, draw claims, announcer), share, and settings |
+| `src/components/review` | Game Review panel, accuracy rings, EvalGraph, move badges, and MultiPV EngineLines |
+| `src/components/puzzles` | Standalone puzzle board, trainer UI, daily puzzle, and Puzzle Rush |
+| `src/components/history` | Local 200-game library, stats, search/filter, and Review loader |
+| `src/data` | Verified 191-entry ECO opening catalog |
+| `src/store` | Zustand stores for game lifecycle, variations, analysis, preferences, annotations, puzzles, library, and archive |
+| `src/engine` | Persistent Web Worker client, fast custom board, search/TT/eval, opening book, bots, and review classification |
+| `src/utils` | Chess/clock rules, opening matcher, themes, procedural audio engine, spoken move formatter, and archive helpers |

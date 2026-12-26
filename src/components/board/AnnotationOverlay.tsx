@@ -27,16 +27,18 @@ export function arrowPath(mark: Annotation, orientation: Color) {
 export function AnnotationOverlay({ orientation }: { orientation: Color }) {
   const { marks, draft } = useAnnotations()
   return <svg className="annotation-overlay" viewBox="0 0 8 8" aria-hidden="true">
-    {[...marks, ...(draft && draft.from !== draft.to ? [draft] : [])].map((mark, index) => {
+    {[...marks, ...(draft && draft.from !== draft.to ? [draft] : [])].map(mark => {
+      const preview = mark === draft
+      const key = preview ? `draft-${mark.from}` : `${mark.from}${mark.to}${mark.color}`
       if (mark.from === mark.to) {
         const { x, y } = positionOf(mark.from, orientation)
-        return <rect key={index} x={x} y={y} width="1" height="1" fill={mark.color} opacity=".63" />
+        return <g key={key} className="annotation"><rect x={x} y={y} width="1" height="1" fill={mark.color} opacity=".63" /></g>
       }
       const path = arrowPath(mark, orientation)
-      return <g key={index} opacity={mark === draft ? .56 : .82}>
+      return <g key={key} className="annotation"><g opacity={preview ? .56 : .82}>
         <path d={path.shaft} fill="none" stroke={mark.color} strokeWidth=".15" strokeLinecap="round" strokeLinejoin="round" />
         <path d={path.head} fill={mark.color} stroke={mark.color} strokeWidth=".035" strokeLinejoin="round" />
-      </g>
+      </g></g>
     })}
   </svg>
 }

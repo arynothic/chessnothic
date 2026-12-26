@@ -1,9 +1,13 @@
 'use client'
-import { useRef, useState } from 'react'
-import { Clipboard, Download, Upload, X } from 'lucide-react'
+import { useRef, useState, type CSSProperties } from 'react'
+import { Check, Clipboard, Download, Upload, X } from 'lucide-react'
 import { useGame } from '@/store/game'
 import { gameAt, readGame } from '@/utils/chess'
 import { presets } from '@/utils/clock'
+
+function CopyIcon({ done }: { done: boolean }) {
+  return <span className="icon-swap" data-done={done} aria-hidden="true"><Clipboard size={16} /><Check size={16} strokeWidth={2.6} /></span>
+}
 
 export function SharePanel({ loaded }: { loaded: () => void }) {
   const { game, start, history, cursor, result, setup, begin } = useGame()
@@ -40,17 +44,17 @@ export function SharePanel({ loaded }: { loaded: () => void }) {
   }
   return <div className="panel-body share-body">
     <div className="panel-heading"><h2>Share position</h2><p>Export your game or load a new position.</p></div>
-    <label className="field"><span className="field-label">Current position · FEN</span><textarea readOnly rows={3} value={fen} onFocus={event => event.target.select()} /></label>
-    <button className="secondary-button" onClick={() => void copy('FEN', fen)}><Clipboard size={16} /> Copy FEN</button>
-    <label className="field"><span className="field-label">Full game · PGN</span><textarea readOnly rows={5} value={pgn} onFocus={event => event.target.select()} /></label>
-    <div className="button-row"><button className="secondary-button" onClick={() => void copy('PGN', pgn)}><Clipboard size={16} /> Copy PGN</button><button className="secondary-button" onClick={download}><Download size={16} /> Download</button></div>
+    <label className="field"><span className="field-label">Current position (FEN)</span><textarea readOnly rows={3} value={fen} onFocus={event => event.target.select()} /></label>
+    <button className="secondary-button" onClick={() => void copy('FEN', fen)}><CopyIcon done={notice === 'FEN copied.'} /> Copy FEN</button>
+    <label className="field"><span className="field-label">Full game (PGN)</span><textarea readOnly rows={5} value={pgn} onFocus={event => event.target.select()} /></label>
+    <div className="button-row"><button className="secondary-button" onClick={() => void copy('PGN', pgn)}><CopyIcon done={notice === 'PGN copied.'} /> Copy PGN</button><button className="secondary-button" onClick={download}><Download size={16} /> Download</button></div>
     <button className="primary-button" onClick={() => { setInput(''); setError(''); dialog.current?.showModal() }}><Upload size={16} /> Load FEN or PGN</button>
     <p className="notice" role="status">{notice}</p>
-    <dialog ref={dialog} className="dialog">
-      <div className="dialog-heading"><h2>Load a position</h2><button className="icon-button" aria-label="Close" onClick={() => dialog.current?.close()}><X size={19} /></button></div>
-      <div className="choice-grid two">{(['FEN', 'PGN'] as const).map(type => <button key={type} aria-pressed={format === type} onClick={() => { setFormat(type); setError('') }}>{type}</button>)}</div>
-      <label className="field"><span className="field-label">Paste {format}</span><textarea rows={6} value={input} onChange={event => { setInput(event.target.value); setError('') }} spellCheck={false} /></label>
-      {error && <p className="form-error" role="alert">{error}</p>}
+    <dialog ref={dialog} className="dialog" aria-labelledby="load-title">
+      <div className="dialog-heading"><h2 id="load-title">Load a position</h2><button className="icon-button" aria-label="Close" onClick={() => dialog.current?.close()}><X size={19} /></button></div>
+      <div className="segmented" role="group" aria-label="Format" style={{ '--count': 2, '--index': format === 'FEN' ? 0 : 1 } as CSSProperties}>{(['FEN', 'PGN'] as const).map(type => <button key={type} aria-pressed={format === type} onClick={() => { setFormat(type); setError('') }}>{type}</button>)}</div>
+      <label className="field"><span className="field-label">Paste {format}</span><textarea rows={6} value={input} aria-invalid={error ? true : undefined} aria-describedby={error ? 'load-error' : undefined} onChange={event => { setInput(event.target.value); setError('') }} spellCheck={false} /></label>
+      {error && <p id="load-error" className="form-error" role="alert">{error}</p>}
       <button className="primary-button" onClick={load}>Load into analysis</button>
     </dialog>
   </div>

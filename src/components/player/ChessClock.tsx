@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { Color } from 'chess.js'
 import { Clock3 } from 'lucide-react'
 import { useGame } from '@/store/game'
@@ -16,11 +16,16 @@ export function ChessClock({ color }: { color: Color }) {
   useEffect(() => {
     if (!running) return
     let last = Math.ceil(clock.remaining[color] / 1000)
+    let warnLow = clock.preset.base >= 20 && clock.remaining[color] >= 20000
     function tick() {
       const current = Date.now()
       setNow(current)
       const left = timeLeft(clock, color, turn, current)
       const second = Math.ceil(left / 1000)
+      if (warnLow && left > 0 && left < 20000) {
+        warnLow = false
+        if (sound) playSound('lowTime')
+      }
       if (second > 0 && second <= 10 && second < last && sound) playSound('tick')
       last = second
       if (!left) end('Timeout')
@@ -31,7 +36,10 @@ export function ChessClock({ color }: { color: Color }) {
   const live = cursor === history.length
   const time = live ? timeLeft(clock, color, turn, now) : (clockHistory[cursor]?.remaining[color] ?? clock.remaining[color])
   const active = live && !result && turn === color
-  return <span className={`chess-clock ${active ? 'clock-active' : ''} ${clock.preset.base && time < 20000 ? 'low-clock' : ''} ${clock.preset.base && time < 10000 ? 'critical-clock' : ''}`} aria-label={`${color === 'w' ? 'White' : 'Black'} clock`}>
-    <Clock3 size={16} aria-hidden="true" /><span>{clock.preset.base ? formatTime(time) : '∞'}</span>
+  const timed = clock.preset.base > 0
+  const urgency = !timed || time >= 20000 ? '' : time < 10000 ? 'low-clock critical-clock' : 'low-clock'
+  return <span role="timer" className={`chess-clock ${active ? 'clock-active' : ''} ${urgency}`} aria-label={`${color === 'w' ? 'White' : 'Black'} clock, ${timed ? formatTime(time) : 'untimed'}`}
+    style={{ '--time-left': timed ? Math.min(1, time / (clock.preset.base * 1000)) : 1 } as CSSProperties}>
+    <Clock3 size={15} strokeWidth={2.2} aria-hidden="true" /><span className="clock-digits">{timed ? formatTime(time) : '∞'}</span>
   </span>
 }

@@ -13,15 +13,23 @@ export interface ClockState { remaining: Record<Color, number>; since: number | 
 export function createClock(preset: Preset): ClockState {
   return { remaining: { w: preset.base * 1000, b: preset.base * 1000 }, since: null, preset }
 }
+const safe = (ms: number) => Number.isFinite(ms) ? Math.max(0, ms) : 0
 export function timeLeft(clock: ClockState, color: Color, turn: Color, now: number) {
-  return Math.max(0, clock.remaining[color] - (color === turn && clock.since !== null ? Math.max(0, now - clock.since) : 0))
+  return safe(safe(clock.remaining[color]) - (color === turn && clock.since !== null ? safe(now - clock.since) : 0))
 }
 export function advanceClock(clock: ClockState, turn: Color, now: number): ClockState {
   if (!clock.preset.base) return clock
   const left = timeLeft(clock, turn, turn, now)
-  return { ...clock, remaining: { ...clock.remaining, [turn]: left > 0 ? left + clock.preset.bonus * 1000 : 0 }, since: now }
+  return { ...clock, remaining: { ...clock.remaining, [turn]: left > 0 ? left + safe(clock.preset.bonus) * 1000 : 0 }, since: now }
 }
-export function formatTime(ms: number) {
+/** Rewinds to an earlier clock snapshot, keeping the current times if that snapshot is missing. */
+export function restoreClock(clock: ClockState, snapshot: ClockState | undefined, running: boolean, now: number): ClockState {
+  if (!clock.preset.base) return clock
+  const { remaining } = snapshot ?? clock
+  return { ...clock, remaining: { w: safe(remaining.w), b: safe(remaining.b) }, since: running ? now : null }
+}
+export function formatTime(time: number) {
+  const ms = safe(time)
   const seconds = Math.ceil(ms / 1000)
   const whole = ms < 20000 ? Math.floor(ms / 1000) : seconds
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}${ms < 20000 ? '.' + Math.floor(ms % 1000 / 100) : ''}`
